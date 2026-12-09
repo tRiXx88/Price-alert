@@ -1,17 +1,23 @@
 {
+  "digest_hour": 8,
   "alerts": [
     {
       "name": "Logitech MX Master 4 Developer Edition",
       "max_price": 100.0,
       "urls": [
-        "https://www.logitech.com/de-de/shop/p/mx-master-4-special-edition.910-008020"
+        "https://www.logitech.com/de-de/shop/p/mx-master-4-special-edition.910-008020",
+        "https://www.logitech.com/de-at/shop/p/mx-master-4-special-edition",
+        "https://wafuu.com/de-de/products/logicool-mx-master-4-special-edition-wireless-mouse?variant=68062619271331"
       ]
     },
     {
       "name": "Logitech MX Master 4 (normal)",
       "max_price": 50.0,
       "urls": [
-        "https://www.logitech.com/de-de/shop/p/mx-master-4"
+        "https://www.logitech.com/de-de/shop/p/mx-master-4",
+        "https://www.logitech.com/de-at/shop/p/mx-master-4",
+        "https://www.alternate.de/Logitech/MX-Master-4-Maus/html/product/100162078",
+        "https://www.alternate.de/Logitech/MX-Master-4-Maus/html/product/100162079"
       ]
     }
   ]
