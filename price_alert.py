@@ -137,6 +137,32 @@ def send_mail(subject, body):
             s.send_message(msg)
 
 
+# ---------- Übersicht ----------
+
+def digest_text(rows, now):
+    """Alle Preise je Alarm, günstigster zuerst, Treffer markiert."""
+    lines = [f"Preisübersicht, Stand {now.strftime('%d.%m.%Y %H:%M')} Uhr", ""]
+    names = []
+    for r in rows:
+        if r[0] not in names:
+            names.append(r[0])
+    for name in names:
+        group = [r for r in rows if r[0] == name]
+        limit = group[0][1]
+        lines.append(f"{name} (Grenze {limit:.2f} €)")
+        group.sort(key=lambda r: (r[3] is None, r[3] if r[3] is not None else 0))
+        for _, _, shop, price, note, url in group:
+            if price is None:
+                lines.append(f"  - {shop}: {note}")
+            else:
+                mark = "  <-- unter der Grenze!" if price <= limit else ""
+                extra = f" ({note})" if note else ""
+                lines.append(f"  - {shop}: {price:.2f} €{extra}{mark}")
+            lines.append(f"    {url}")
+        lines.append("")
+    return "\n".join(lines)
+
+
 # ---------- Hauptlogik ----------
 
 def main():
@@ -154,11 +180,18 @@ def main():
     except FileNotFoundError:
         state = {}
 
-    today = datetime.now(TZ).strftime("%Y-%m-%d")
+    now = datetime.now(TZ)
+    today = now.strftime("%Y-%m-%d")
+    rows = []  # (Alarmname, Grenze, Shop, Preis oder None, Hinweis, URL)
     for alert in config["alerts"]:
         for entry in alert["urls"]:
             url = entry if isinstance(entry, str) else entry["url"]
-            shop = url.split("/")[2].replace("www.", "")
+            parts = url.split("/")
+            shop = parts[2].replace("www.", "")
+            if "logitech.com" in shop:  # Länderversion sichtbar machen (de-de, de-at)
+                shop += "/" + parts[3]
+            if "alternate" in shop:  # Produktnummer unterscheidet Farben
+                shop += " (" + parts[-1] + ")"
             key = f'{alert["name"]}|{url}'
             st = state.setdefault(key, {"last_sent": "", "fails": 0})
             try:
@@ -169,6 +202,8 @@ def main():
             except Exception as e:  # noqa: BLE001
                 st["fails"] += 1
                 print(f"[FEHLER] {shop}: {e} ({st['fails']}x in Folge)")
+                rows.append((alert["name"], alert["max_price"], shop, None,
+                             f"nicht lesbar ({st['fails']}x in Folge)", url))
                 if st["fails"] == FAIL_WARN_AFTER and not dry:
                     send_mail(f"Preisalarm: {shop} nicht lesbar",
                               f"{url}\nseit {FAIL_WARN_AFTER} Prüfungen kein Preis lesbar. "
@@ -180,8 +215,12 @@ def main():
             best = min(ok, key=lambda o: o["price"]) if ok else None
             if not best:
                 print(f"[--] {shop}: nicht verfügbar / kein EUR-Preis")
+                rows.append((alert["name"], alert["max_price"], shop, None,
+                             "nicht verfügbar oder kein EUR-Preis", url))
                 continue
             print(f"[OK] {shop}: {best['price']:.2f} EUR (Grenze {alert['max_price']:.2f})")
+            rows.append((alert["name"], alert["max_price"], shop, best["price"],
+                         "" if best["in_stock"] else "Verfügbarkeit unklar", url))
             if best["price"] <= alert["max_price"] and st["last_sent"] != today:
                 hint = "" if best["in_stock"] else "\nVerfügbarkeit nicht eindeutig lesbar, bitte prüfen."
                 body = (f"{alert['name']} für {best['price']:.2f} € bei {shop}\n"
@@ -193,6 +232,17 @@ def main():
                     send_mail(f"Preisalarm: {alert['name']} {best['price']:.2f} € bei {shop}", body)
                     st["last_sent"] = today
                     print("[MAIL] gesendet")
+
+    # Tägliche Übersicht aller Preise, einmal pro Tag ab digest_hour (Standard 8 Uhr)
+    digest_hour = config.get("digest_hour", 8)
+    if digest_hour is not None and now.hour >= digest_hour and state.get("_digest") != today:
+        body = digest_text(rows, now)
+        if dry:
+            print("[DRY] Übersicht:\n" + body)
+        else:
+            send_mail(f"Preisübersicht {now.strftime('%d.%m.%Y')}", body)
+            state["_digest"] = today
+            print("[MAIL] Übersicht gesendet")
 
     if not dry:
         with open(STATE, "w", encoding="utf-8") as f:
