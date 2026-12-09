@@ -1,0 +1,18 @@
+{
+  "alerts": [
+    {
+      "name": "Logitech MX Master 4 Developer Edition",
+      "max_price": 100.0,
+      "urls": [
+        "https://www.logitech.com/de-de/shop/p/mx-master-4-special-edition.910-008020"
+      ]
+    },
+    {
+      "name": "Logitech MX Master 4 (normal)",
+      "max_price": 50.0,
+      "urls": [
+        "https://www.logitech.com/de-de/shop/p/mx-master-4"
+      ]
+    }
+  ]
+}
