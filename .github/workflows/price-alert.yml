@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "17 * * * *"   # stündlich, jeweils um Minute 17
   workflow_dispatch:        # manueller Start über den Actions-Tab
+    inputs:
+      test_mail:
+        description: "Nur Test-Mail senden (keine Preisprüfung)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write           # nötig, um state.json zurückzuschreiben
@@ -20,17 +25,26 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Preise prüfen
+      - name: Preise prüfen oder Test-Mail senden
         env:
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
           MAIL_TO: ${{ secrets.MAIL_TO }}
-        run: python price_alert.py
+          TEST_MAIL: ${{ github.event.inputs.test_mail }}
+        run: |
+          if [ "$TEST_MAIL" = "true" ]; then
+            python price_alert.py --test-mail
+          else
+            python price_alert.py
+          fi
       - name: Zustand speichern
+        if: ${{ github.event.inputs.test_mail != 'true' }}
         run: |
           git config user.name "price-alert-bot"
           git config user.email "price-alert-bot@users.noreply.github.com"
           git add state.json
           git diff --cached --quiet || (git commit -m "Zustand aktualisiert" && git push)
+
+        
